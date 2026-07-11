@@ -1,0 +1,106 @@
+name: Weather CLI Team Evals
+# Suite-level default config; each case below overrides it per template.
+config: .fuseraft/config/greenfield/orchestration.yaml
+
+cases:
+  # Greenfield: build the CLI from scratch. Preflight -> Planner -> Developer
+  # -> Tester -> Reviewer, no PlannerCritic/Verifier.
+  - id: weather-cli-greenfield
+    task_file: .fuseraft/evals/tasks/weather-cli.md
+    must_succeed: true
+    expect_regex:
+      - "\\bAPPROVED\\b"
+    max_turns: 40
+    tags:
+      - greenfield
+      - smoke
+
+  # SWE: extend the existing CLI with full safeguards -- Preflight -> Planner
+  # -> PlannerCritic -> Developer -> Tester -> Reviewer, plus periodic
+  # Verifier. Reviewer is the terminal node and its own turn carries the
+  # APPROVED signal, so the final-message check mirrors the greenfield case.
+  - id: weather-cli-swe
+    config: .fuseraft/config/swe/orchestration.yaml
+    task_file: .fuseraft/evals/tasks/weather-cli-json-flag.md
+    must_succeed: true
+    expect_regex:
+      - "\\bAPPROVED\\b"
+    max_turns: 50
+    tags:
+      - swe
+      - smoke
+
+  # Brownfield: targeted one-entry change to the existing CLI. Archaeologist
+  # recons once -> Planner -> Developer -> Reviewer as a graph. The terminal
+  # node is a separate "Approved" agent, so the final message is its
+  # completion sentence rather than the Reviewer's own APPROVED line.
+  - id: weather-cli-brownfield
+    config: .fuseraft/config/brownfield/orchestration.yaml
+    task_file: .fuseraft/evals/tasks/weather-cli-add-city.md
+    must_succeed: true
+    expect_regex:
+      - "\\b(complete|approved|done|finished)\\b"
+    max_turns: 35
+    tags:
+      - brownfield
+      - smoke
+
+  # SWE, harder: multi-value argument handling, per-item loop with partial
+  # failure, aggregate exit code, cross-feature interaction with --json.
+  # Every output line and exit code is pinned down exactly in the task —
+  # correctness is a fixed string/exit-code match, not a judgment call.
+  - id: weather-cli-multi-city
+    config: .fuseraft/config/swe/orchestration.yaml
+    task_file: .fuseraft/evals/tasks/weather-cli-multi-city.md
+    must_succeed: true
+    expect_regex:
+      - "\\bAPPROVED\\b"
+    max_turns: 55
+    tags:
+      - swe
+      - complex
+
+  # Brownfield, harder: pure refactor (hardcoded dict -> external JSON
+  # file) where the acceptance bar is byte-identical output to every
+  # behavior that already exists — as deterministic as a refactor task
+  # can be, since "correct" means "no observable change".
+  - id: weather-cli-datafile-refactor
+    config: .fuseraft/config/brownfield/orchestration.yaml
+    task_file: .fuseraft/evals/tasks/weather-cli-datafile-refactor.md
+    must_succeed: true
+    expect_regex:
+      - "\\b(complete|approved|done|finished)\\b"
+    max_turns: 40
+    tags:
+      - brownfield
+      - complex
+
+  # SWE, harder still: data-schema extension (temperature_f), argparse
+  # choices validation, and a JSON key name that branches on the flag.
+  # Every Fahrenheit value is supplied precomputed in the task, so there
+  # is no rounding ambiguity for the model to resolve on its own.
+  - id: weather-cli-unit-flag
+    config: .fuseraft/config/swe/orchestration.yaml
+    task_file: .fuseraft/evals/tasks/weather-cli-unit-flag.md
+    must_succeed: true
+    expect_regex:
+      - "\\bAPPROVED\\b"
+    max_turns: 55
+    tags:
+      - swe
+      - complex
+
+  # Brownfield, harder still: case-insensitive normalization plus
+  # first-occurrence deduplication across both known and unknown
+  # cities. More intricate control flow than earlier brownfield cases,
+  # but every example's output and exit code is pinned down exactly.
+  - id: weather-cli-case-insensitive
+    config: .fuseraft/config/brownfield/orchestration.yaml
+    task_file: .fuseraft/evals/tasks/weather-cli-case-insensitive.md
+    must_succeed: true
+    expect_regex:
+      - "\\b(complete|approved|done|finished)\\b"
+    max_turns: 40
+    tags:
+      - brownfield
+      - complex

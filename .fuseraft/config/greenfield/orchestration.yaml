@@ -1,0 +1,194 @@
+Orchestration:
+  Name: Greenfield Engineering Team
+  Description: >-
+    Preflight → Planner → Developer → Tester → Reviewer.
+    Optimised for new projects: no PlannerCritic, no Verifier, stricter
+    greenfield Planner rules (manifest required, no test files, smoke-test
+    verify_command), larger Developer context window, and Tester always
+    re-runs after Developer fixes.
+
+  Security:
+    FileSystemSandboxPath: .   # set to your project root
+    # Hard-enforced: write_file/patch_file/delete_file/create_directory/etc. are
+    # denied for any path outside these globs. Keeps agent-authored deliverables
+    # confined to workspace/ and framework test/report output confined to .fuseraft/,
+    # so the sandbox root itself never accumulates stray files.
+    FileSystemPermissions:
+      Write:
+        - "workspace/**"
+        - ".fuseraft/tests/**"
+        - ".fuseraft/artifacts/**"
+
+  EvidenceStore:
+    Path: ~/.fuseraft/state/{project_slug}/evidence.json
+
+  ChangeTracking:
+    Path: ~/.fuseraft/state/{project_slug}/changes.json
+
+  Validation:
+    BriefPath: ~/.fuseraft/sessions/{project_slug}/{session_id}/brief.json
+    TestReportPath: .fuseraft/artifacts/test-report.json
+    ChangeLogPath: ~/.fuseraft/state/{project_slug}/changes.json
+
+  Contracts:
+    - Name: BriefExists
+      Requires:
+        - Type: FileExists
+          Path: ~/.fuseraft/sessions/{project_slug}/{session_id}/brief.json
+
+    - Name: ImplementationComplete
+      Requires:
+        - Type: FilesWritten
+          Source: ~/.fuseraft/sessions/{project_slug}/{session_id}/brief.json
+          Field: files_to_change
+        - Type: ChecklistComplete
+          Source: ~/.fuseraft/sessions/{project_slug}/{session_id}/brief.json
+          Field: execution_checklist
+        # PatternField only — no secondary Pattern match.
+        # The exact verify_command from the brief must have succeeded.
+        - Type: CommandSucceeded
+          PatternField: verify_command
+
+    - Name: TestsValid
+      Requires:
+        - Type: FileExists
+          Path: .fuseraft/artifacts/test-report.json
+        - Type: TestReport
+          NoFailures: true
+          HasAssertions: true
+
+  FailureHandling:
+    MissingEvidence:
+      Action: Reinstruct
+      Threshold: 3
+    ConflictingEvidence:
+      Action: Reinstruct
+      Threshold: 2
+    NoProgress:
+      Action: Abort
+      Threshold: 3
+    MaxConsecutiveContractFailures: 6
+    # Catch stuck agents faster than the swe default of 8.
+    MaxConsecutiveTurnsWithoutSignal: 5
+
+  Compaction:
+    TriggerTurnCount: 30
+    KeepRecentTurns: 8
+    Mode: lossless
+    PinLastRoutingSignal: true
+
+  WarnTurnTokens: 60000
+
+  ContextBudget:
+    WarnAt: 80000
+    CutoverAt: 150000
+    MaxSingleTurnInputTokens: 200000
+    MaxToolResultTokens: 6000
+    InTurnToolWindow: 5
+
+  Events:
+    Path: ~/.fuseraft/sessions/{project_slug}/{session_id}/events.jsonl
+
+  Agents:
+    - AgentFile: agents/preflight.yaml
+    - AgentFile: agents/planner.yaml
+    - AgentFile: agents/developer.yaml
+    - AgentFile: agents/tester.yaml
+    - AgentFile: agents/reviewer.yaml
+
+  Selection:
+    Type: statemachine
+    StateMachine:
+      Initial: Preflight
+
+      States:
+        Preflight:
+          Agent: Preflight
+          Transitions:
+            - To: Planning
+              Signal: "PREFLIGHT PASSED"
+
+        Planning:
+          Agent: Planner
+          Transitions:
+            - To: Implementation
+              Signal: "HANDOFF TO DEVELOPER"
+              Contract: BriefExists
+
+        Implementation:
+          Agent: Developer
+          Transitions:
+            - To: Testing
+              Signal: "HANDOFF TO TESTER"
+              Contract: ImplementationComplete
+              HandoffContext:
+                - Source: session_context
+                - Source: changes_recent
+                - Source: brief_field:test_targets
+            - To: Planning
+              Signal: "REPLAN REQUIRED"
+              MaxRevisits: 3
+              HandoffContext:
+                - Source: session_context
+                - Source: changes_recent
+                - Source: file:.fuseraft/artifacts/test-report.json
+
+        Testing:
+          Agent: Tester
+          Transitions:
+            - To: Review
+              Signal: "HANDOFF TO REVIEWER"
+              Contract: TestsValid
+              HandoffContext:
+                - Source: session_context
+                - Source: changes_recent
+                - Source: file:.fuseraft/artifacts/test-report.json
+            - To: Implementation
+              Signal: "BUGS FOUND"
+              HandoffContext:
+                - Source: session_context
+                - Source: changes_recent
+                - Source: file:.fuseraft/artifacts/test-report.json
+
+        Review:
+          Agent: Reviewer
+          Transitions:
+            - To: Done
+              Signal: APPROVED
+            - To: Implementation
+              Signal: "REVISION REQUIRED"
+
+        Done:
+          Agent: Reviewer
+          Terminal: true
+
+  Termination:
+    Type: composite
+    Strategies:
+      - Type: regex
+        Pattern: "\\bAPPROVED\\b"
+        AgentNames: [Reviewer]
+      - Type: maxiterations
+        MaxIterations: 50
+
+  # ---------------------------------------------------------------------------
+  # OPTIONAL EXTRAS — uncomment and fill in as needed
+  # ---------------------------------------------------------------------------
+
+  # MaxTotalTokens: 500000
+
+  # McpServers:
+  #   - Name: my-mcp-server
+  #     Command: npx
+  #     Args: [-y, "@modelcontextprotocol/server-filesystem", "."]
+
+  # Checkpoint:
+  #   Mode: json
+  #   Path: .fuseraft/checkpoints
+
+  # Models:
+  #   fast:
+  #     ModelId: grok-4.3
+  #   reasoning:
+  #     ModelId: grok-4.3
+  #     ReasoningEffort: low
