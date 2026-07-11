@@ -23,7 +23,7 @@ An eval sandbox for [fuseraft](https://github.com/fuseraft)'s multi-agent orches
 
 Everything else is per-run agent output, written under the write scopes granted by `FileSystemPermissions` in each `orchestration.yaml`: agents may write to `workspace/` (the actual CLI code, created by the run), `.fuseraft/tests/` (the Tester agent's test scripts and fixtures), and `.fuseraft/artifacts/` (reports like `test-report.json`). `.fuseraft/knowledge/` accumulates agent decisions/objectives/repository notes across runs. 
 
-`run-evals.sh` (see below) clears `.fuseraft/tests/`, `.fuseraft/artifacts/`, and `workspace/` automatically after every run. `.fuseraft/evals/results/` is left alone on purpose — each run's JSONL + summary accumulate there as history; delete it yourself if you want to discard that history too.
+`run-evals.sh` (see below) clears `.fuseraft/tests/`, `.fuseraft/artifacts/`, and `workspace/` automatically after every run, via `cleanup.sh`. `.fuseraft/evals/results/` is left alone on purpose — each run's JSONL + summary accumulate there as history; run `./cleanup.sh --all` if you want to discard that history too.
 
 ## Eval cases
 
@@ -52,3 +52,11 @@ fuseraft eval run .fuseraft/evals/suite.yaml --filter smoke
 ```
 
 The generated CLI's own test report (from the Tester agent, not the eval harness) lands in `.fuseraft/artifacts/test-report.json` during the run — `run-evals.sh` clears it afterward along with the rest of the ephemeral output dirs.
+
+To clear the ephemeral output dirs without running the suite (e.g. to reset the sandbox between manual experiments), run:
+
+```
+./cleanup.sh
+```
+
+Add `--all` to also wipe `.fuseraft/evals/results/` and discard prior run history.

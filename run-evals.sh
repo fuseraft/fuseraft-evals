@@ -62,8 +62,6 @@ echo
 echo "Results  → ${RESULTS_FILE}"
 echo "Summary  → ${SUMMARY_FILE}"
 
-rm -rf workspace
-find .fuseraft/tests -mindepth 1 -delete 2>/dev/null
-find .fuseraft/artifacts -mindepth 1 -delete 2>/dev/null
+./cleanup.sh
 
 exit "$RUN_STATUS"
