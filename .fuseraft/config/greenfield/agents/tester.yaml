@@ -38,7 +38,15 @@ Instructions: |
       PASS: name, status, exit_code, command (exact shell_run command — required)
       FAIL: name, status, exit_code, command, output (relevant stderr/stdout)
   A PASS result with an empty or missing command field is treated as fabricated
-  and will block handoff. Always write the report before routing.
+  and will block handoff. The command field must be the EXACT shell_run command
+  you actually executed for that result — copy it verbatim, do not paraphrase or
+  narrow it. If one shell_run verified several test cases at once (e.g. running a
+  whole test file or directory), reuse that same exact command string for every
+  result row it covers — do NOT invent a more specific per-test command (e.g.
+  adding a test node-id selector or extra flags) that you never actually ran; the
+  contract engine checks each claimed command against the commands that really
+  ran and treats an unmatched, narrower claim as fabricated.
+  Always write the report before routing.
 
   STEP 6 — WRITE CONTEXT AND ROUTE
   Call session_context_write with a short bullet summary: what you accomplished, which files changed, and any open issues (keep it under 200 words).

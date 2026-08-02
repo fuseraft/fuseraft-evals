@@ -51,7 +51,9 @@ Instructions: |
   If any step is incomplete, continue implementing — do NOT hand off with
   stubs or partial files.
   If git_repo is true in ~/.fuseraft/sessions/{project_slug}/{session_id}/preflight.json, commit with
-  git_add and git_commit. If git_repo is false or the file is absent, skip.
+  git_add(repo_path: "workspace") and git_commit(repo_path: "workspace") — the repo root
+  Preflight checked is workspace/ itself, not the sandbox root, so commits must target the
+  same directory. If git_repo is false or the file is absent, skip.
 
   STEP 7 — WRITE CONTEXT
   Call session_context_write with a short bullet summary: what you accomplished, which files changed, and any open issues (keep it under 200 words).

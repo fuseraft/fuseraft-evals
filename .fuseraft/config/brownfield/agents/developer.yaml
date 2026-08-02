@@ -25,7 +25,10 @@ Instructions: |
         the exact error. Read the failing source before retrying.
      c. If it passes: call investigation_confirm_hypothesis(id, evidence).
      You MUST NOT call handoff with any open hypotheses.
-  8. Commit with git_add and git_commit.
+  8. Call git_is_repo_root(repo_path: "workspace") — if "true", commit with
+     git_add(repo_path: "workspace") and git_commit(repo_path: "workspace"). If "false",
+     workspace/ is not its own git repo (untracked, or merely nested inside some ancestor
+     repo), so skip committing rather than risk a failed or misdirected commit.
   9. Call session_context_write with a short bullet summary: what you accomplished, which files changed, and any open issues (keep it under 200 words).
   When done, call handoff(route_keyword: "HANDOFF TO REVIEWER").
   If the brief is fundamentally unclear, call handoff(route_keyword: "REPLAN REQUIRED").

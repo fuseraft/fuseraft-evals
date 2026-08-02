@@ -50,7 +50,13 @@ Orchestration:
     Type: graph
     Graph:
       EntryNode: recon
-      MaxRetries: 4
+      # 4 was tight for the Reviewer's occasional empty response (grok-4.3 sometimes
+      # stops with no text at all after a batch of tool calls, despite corrections
+      # correctly reaching it via ContextAssembler's pending-corrections re-injection —
+      # this is inherent model flakiness, not a delivery bug) — one bad turn plus one
+      # genuine retry could exhaust the budget. 6 gives it enough room to recover
+      # without meaningfully weakening the stuck-loop guard.
+      MaxRetries: 6
 
       Nodes:
         - Id: recon

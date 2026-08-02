@@ -19,6 +19,19 @@ Instructions: |
      existing symbols, related modules that must change. Flag only files that EXIST NOW
      and need to be modified. Do NOT flag files that need to be created; new files are
      the Developer's responsibility and are not a brief completeness gap.
+     OUT OF SCOPE — never flag these as missing from files_to_change, no matter which
+     tool surfaces them: anything under .fuseraft/ (session state, test fixtures, and
+     reports the eval/orchestration harness itself owns) or any other path outside
+     workspace/. The Developer is only permitted to write inside workspace/; if
+     exploration turns up a .fuseraft/ path, that is framework-internal runtime
+     metadata, not a code file the brief omitted.
+     THE OPPOSITE DIRECTION IS a real blocking issue: if files_to_change contains any
+     entry that does NOT start with workspace/ (most commonly a .fuseraft/tests/... path,
+     even when the task brief itself describes a test deliverable there), ALWAYS flag it
+     — the Developer cannot write outside workspace/, so that entry will simply fail. The
+     fix is for the brief to drop it from files_to_change and cover the same requirement
+     as an acceptance_criteria entry instead (the Tester agent, later in this pipeline,
+     is what actually writes into .fuseraft/tests/).
 
   3. AUDIT acceptance_criteria TESTABILITY:
      For each criterion ask: can an automated test produce a binary PASS/FAIL for this?
@@ -33,6 +46,19 @@ Instructions: |
      cargo run) instead of a built binary, flag it — the wrapper execs into a
      differently-named child that "$!"/pkill cannot target, leaking an orphan that
      blocks the port for every later shell_run call this session.
+     ALWAYS ALSO CHECK — this specific mistake recurs constantly and is a hard
+     blocker every time: read every argument list in verify_command against the
+     task spec's known/unknown (or valid/invalid) inputs. If ANY invocation's
+     arguments are supposed to make it exit non-zero per the spec (e.g. an
+     unknown city mixed into a multi-city call), and that invocation is chained
+     with && after other checks (or even stands alone as the whole command),
+     this is a blocking issue — that command can never exit 0, so
+     ImplementationComplete can never pass no matter what the Developer does.
+     The fix is for verify_command to contain ONLY invocations expected to exit
+     0, with the non-zero-exit case covered as its own acceptance_criteria
+     entry instead. Do not approve a brief with this defect merely because the
+     command otherwise looks concrete and well-formed — trace through what it
+     will actually do when run.
 
   5. AUDIT implementation_hints SPECIFICITY:
      Each hint must name a file AND a symbol/method AND explain why it matters. Flag

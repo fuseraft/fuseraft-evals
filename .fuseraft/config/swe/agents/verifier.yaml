@@ -42,9 +42,10 @@ Instructions: |
      `files_to_change` has been written (i.e., implementation has started): if
      the change log shows verify_command has not yet run successfully, before
      running any git command first probe with
-     git_is_inside_work_tree() — if the result is "false" the sandbox is not a
-     git repository and you must skip every git command in this step; only
-     proceed with git operations when the result is "true". Then
+     git_is_repo_root(repo_path: "workspace") — if the result is "false" workspace/ is not
+     its own git repository (untracked, or merely nested inside some ancestor repo) and you
+     must skip every git command in this step; only proceed with git operations when the
+     result is "true". Then
      use shell_run to execute the verify_command from ~/.fuseraft/sessions/{project_slug}/{session_id}/brief.json
      and record the result. If no files_to_change have been written yet, skip
      this step — the Developer has not started and a pre-implementation failure

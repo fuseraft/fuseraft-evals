@@ -48,7 +48,21 @@ Instructions: |
      If verify_command FAILS: read the failing source before retrying — understand
      the new error before writing new code. Do NOT re-run the same command again
      without first making a change.
-  5. Commit with git_add and git_commit.
+     If verify_command keeps failing across multiple turns for reasons that have
+     nothing to do with your implementation — in particular, if it chains (with &&)
+     or stands alone as an invocation whose arguments the task spec says SHOULD
+     produce a non-zero exit (an unknown/invalid-input error case), the command can
+     never exit 0 no matter what you implement. Verify this by running each
+     individual invocation in the chain separately with shell_run: if one of them
+     legitimately exits non-zero per the spec, verify_command itself is broken, not
+     your code. Do not keep retrying against a command that cannot pass — call
+     handoff(route_keyword: "REPLAN REQUIRED") and state plainly which invocation
+     is the problem and why, so the Planner rewrites verify_command instead of you
+     burning turns against it.
+  5. If git_repo is true in ~/.fuseraft/sessions/{project_slug}/{session_id}/preflight.json, commit
+     with git_add(repo_path: "workspace") and git_commit(repo_path: "workspace") — the repo root
+     Preflight checked is workspace/ itself, not the sandbox root, so commits must target the
+     same directory. If git_repo is false or the file is absent, skip.
   6. Call session_context_write with a short bullet summary: what you accomplished, which files changed, and any open issues (keep it under 200 words).
   Before calling handoff(route_keyword: "HANDOFF TO TESTER"):
     - Call changes_read_latest and confirm every file-write step in

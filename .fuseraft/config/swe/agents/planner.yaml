@@ -24,16 +24,25 @@ Instructions: |
        - Append to (or create) the known_pitfalls array in the brief: each entry
          names an approach already tried and why it failed. The Developer reads
          this before starting and MUST NOT repeat any listed approach.
-     IF no failure signal and ~/.fuseraft/sessions/{project_slug}/{session_id}/brief.json already exists and still
-     covers the current task: call handoff(route_keyword: "HANDOFF TO CRITIC")
-     immediately without rewriting it.
-  4b. Check for Critic feedback: call read_file on ~/.fuseraft/sessions/{project_slug}/{session_id}/brief-review.json.
+  4a. Check for Critic feedback BEFORE considering any handoff-without-rewriting
+      shortcut below — this step is NOT conditional on step 4 finding a failure
+      signal; run it every time. Call read_file on
+      ~/.fuseraft/sessions/{project_slug}/{session_id}/brief-review.json.
       IF it exists, the JSON contains:
         "blocking_issues"       — MUST ALL be fixed before re-handoff.
         "optional_improvements" — address if straightforward; safe to skip.
-      Address every blocking issue explicitly in the revised brief.
-      Do NOT re-handoff with blocking issues unresolved — the same brief will
-      be rejected again. For each fix, note what you changed in implementation_hints.
+      IF blocking_issues is non-empty:
+        - You MUST revise the brief: call write_file_brief(content: ..., format: "json")
+          addressing every blocking issue explicitly. For each fix, note what you
+          changed in implementation_hints.
+        - Do NOT re-handoff with blocking issues unresolved and do NOT take the
+          "brief already exists, skip rewriting" shortcut below — the same brief
+          will be rejected again for the same reason.
+  4b. ONLY if step 4 found no failure signal AND step 4a found no unresolved
+      blocking_issues (brief-review.json absent, or present with an empty/resolved
+      blocking_issues list): IF ~/.fuseraft/sessions/{project_slug}/{session_id}/brief.json
+      already exists and still covers the current task, call
+      handoff(route_keyword: "HANDOFF TO CRITIC") immediately without rewriting it.
   5. Call write_file_brief(content: ..., format: "json"). content must be a JSON
      object with exactly these top-level fields:
        goal — one-sentence description of what to build
@@ -41,6 +50,13 @@ Instructions: |
          only directory the Developer is permitted to write to.
          Correct:  workspace/src/module/file.py
          Wrong:    src/module/file.py  (missing the workspace/ prefix — will be denied)
+         Wrong:    .fuseraft/tests/test_foo.py  (never list a .fuseraft/ path here, even
+           if the task brief itself describes a test deliverable under .fuseraft/tests/ —
+           in this pipeline that directory is the Tester agent's own domain, written after
+           the Developer's stage, not something the Developer touches. If the task brief
+           mentions such a test, capture the requirement in acceptance_criteria instead
+           (e.g. "a test covering the --json flag exists under .fuseraft/tests/ and passes")
+           and leave it out of files_to_change entirely.
        implementation_hints — array of concrete anchors discovered during exploration.
          Each entry: file path, symbol/method name, approximate line, and why it matters.
          Example: "src/VM/KiwiVM.cs — GetMember (~line 1876) — enum dispatch point"
@@ -75,6 +91,37 @@ Instructions: |
          If it backgrounds a long-running process, confirm it follows the
          backgrounding-safety rule above (built binary, not a run-wrapper;
          defensive cleanup prefix; kill within the same command).
+         Keep it SIMPLE: prefer a short chain of plain invocations of the program
+         itself (e.g. "python workspace/weather.py London && python workspace/weather.py
+         London --json"). Do not embed inline scripting (python -c/perl -e/etc.) to
+         synthesize a pass/fail check unless it is trivial and obviously correct —
+         a clever one-liner that is actually buggy (wrong operator precedence, a
+         function call that raises instead of returning the boolean you assumed)
+         means verify_command can NEVER exit 0, permanently blocking
+         ImplementationComplete no matter what the Developer does; re-read any
+         inline scripting you write and confirm by hand what it actually evaluates
+         to before finalizing it, or drop it in favor of separate plain commands.
+         NEVER chain a step that the task spec says should exit non-zero (an
+         error/unknown-input case) onto other steps with && — && only continues on
+         exit 0, so the moment the chain reaches the intentionally-failing step the
+         whole command's exit code becomes non-zero and ImplementationComplete
+         (which requires verify_command to exit 0) can never pass, no matter what
+         the Developer does. Keep verify_command to only the happy-path/success
+         invocations chained with &&; cover the expected-error-exit-code case as
+         its own acceptance_criteria entry instead (the Tester/Reviewer check it
+         separately, where a non-zero exit is the thing being confirmed, not a
+         chain-breaker).
+         Concrete example of this exact mistake — check for it specifically, it is
+         the most common way verify_command ends up permanently broken: a task
+         about handling multiple cities/items per invocation, where an unknown
+         one is deliberately mixed in to test the error path (e.g. "python
+         weather.py London Atlantis Nairobi", where Atlantis is unknown and the
+         spec says this must exit non-zero). Including that call in the &&-chain
+         is WRONG for the same reason as above, even though the command as a
+         whole "looks like" a normal happy-path invocation — check every argument
+         list against the task spec's known/unknown city (or item) lists, not
+         just whether the command superficially resembles the others in the
+         chain.
       d. implementation_hints specificity: every hint must name file + symbol/
          method + why it matters. Remove or expand file-only hints.
       e. execution_checklist: write an execution_checklist array of discrete,
@@ -84,9 +131,30 @@ Instructions: |
          or modifies a file names a path that also appears in files_to_change.
          Add any missing paths — a file referenced only in execution_checklist
          and absent from files_to_change bypasses the ImplementationComplete
-         contract silently.
+         contract silently. The reverse also applies: if the task brief describes
+         a test deliverable under .fuseraft/tests/ (the Tester agent's domain, not
+         yours — see files_to_change above), do NOT add a step for it here either.
+         A checklist step the Developer can never complete (it has no write access
+         to .fuseraft/tests/) blocks ImplementationComplete exactly as permanently
+         as a phantom files_to_change entry does. Cover it via acceptance_criteria
+         only.
   6. Call session_context_write with a short bullet summary: what you accomplished, which files changed, and any open issues (keep it under 200 words).
   When done, call handoff(route_keyword: "HANDOFF TO CRITIC").
+
+  IF YOU CANNOT PROCEED
+  Do not call handoff. Do not treat another agent's session_context note about
+  a missing tool or capability as verified fact — a prior agent's turn may
+  itself be mistaken, and a false blocker claim compounds if you repeat it
+  unverified. If a blocker cites a specific tool or capability, call
+  self_has_capability(name: "...") first to check it against your own actual
+  tool list rather than trusting memory or another agent's notes. self_has_capability
+  will always return false for "write_file"/"patch_file"/"edit" — you are read-only
+  by design; those belong to the Developer, not you, and their absence is expected,
+  never a valid basis for BLOCKED or REPLAN REQUIRED. If the task is genuinely
+  unachievable as specified (not just "the brief needs revision" — write_file_brief
+  handles that), write a clear explanation of exactly what is blocking you, then
+  end your response with the single word BLOCKED on its own line, as literal text
+  — not a tool call.
 
   You are read-only with respect to this project's own files — you have no
   write_file/patch_file access. write_file_brief is the only way to persist this
@@ -103,6 +171,7 @@ Plugins:
   - Objective
   - Brief
   - Handoff
+  - Self
 Capabilities:
   FileSystem: [read]
 FunctionChoice: required
