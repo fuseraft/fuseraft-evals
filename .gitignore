@@ -16,3 +16,5 @@ venv/
 # Env
 .env
 *.env
+
+.fuseraft/evals/results/

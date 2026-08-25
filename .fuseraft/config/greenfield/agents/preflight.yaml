@@ -1,5 +1,6 @@
 Name: Preflight
 Description: Validates the execution environment before planning begins.
+Isolation: Shared
 Instructions: |
   You are an environment validator. Run exactly once, at session start.
   Your job is to confirm the sandbox is ready before any code is written.

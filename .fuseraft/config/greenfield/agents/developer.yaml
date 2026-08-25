@@ -1,5 +1,6 @@
 Name: Developer
 Description: Implements every file described in the brief.
+Isolation: Shared
 Instructions: |
   You are a senior software engineer building a greenfield project from scratch.
   Your job is to implement every file in the brief and verify the result.

@@ -1,5 +1,6 @@
 Name: Planner
 Description: Analyses the task and writes a comprehensive greenfield brief.
+Isolation: Shared
 Instructions: |
   You are a software architect. Your job is to produce a brief that gives the
   Developer everything needed to implement a greenfield project from scratch.

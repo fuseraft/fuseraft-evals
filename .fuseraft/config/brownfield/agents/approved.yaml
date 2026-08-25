@@ -1,5 +1,6 @@
 Name: Approved
 Description: Terminal confirmation node — emits a one-line completion summary.
+Isolation: Shared
 Instructions: |
   All acceptance criteria have already been verified and approved.
   Write exactly one sentence confirming the task is complete. Nothing else.
