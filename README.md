@@ -6,16 +6,16 @@ An eval sandbox for [fuseraft](https://github.com/fuseraft)'s multi-agent orches
 
 - The `fuseraft` CLI on `PATH` (build it from [fuseraft-cli](https://github.com/fuseraft/fuseraft-cli) with `./build.sh`).
 - `jq`, for `run-evals.sh`'s summary generation.
-- An `XAI_API_KEY` environment variable — not a fuseraft requirement (it works with any OpenAI-compatible endpoint, e.g. a LiteLLM proxy in front of Bedrock), just what these particular sandbox configs happen to be pinned to (`grok-4.3` via the x.ai endpoint in every `Model:` block under `config/*/agents/`). Point `Endpoint`/`ApiKeyEnvVar` elsewhere if you want to eval a different provider.
+- An `XAI_API_KEY` environment variable — not a fuseraft requirement (it works with any OpenAI-compatible endpoint, e.g. a LiteLLM proxy in front of Bedrock), just what these particular sandbox configs happen to be pinned to (`grok-4.3` via the x.ai endpoint in every agent's `model:` block in `config/*/orchestration.yaml`). Point `endpoint`/`apiKeyEnvVar` elsewhere if you want to eval a different provider.
 
 ## Layout
 
 ```
 .fuseraft/
-├── config/                 # Orchestration + per-agent prompts/settings (fixed)
+├── config/                 # One team file per pipeline: agents, prompts, flow, gates (fixed)
 │   ├── greenfield/         # Greenfield: Preflight -> Planner -> Developer -> Tester -> Reviewer
 │   ├── swe/                # SWE: Planner -> PlannerCritic -> Developer -> Tester -> Reviewer (+ Verifier)
-│   └── brownfield/         # Brownfield: Archaeologist -> Planner -> Developer -> Reviewer (graph)
+│   └── brownfield/         # Brownfield: Archaeologist -> Planner -> Developer -> Reviewer
 ├── evals/
 │   ├── suite.yaml          # Eval cases: which orchestration + task brief + pass criteria (fixed)
 │   ├── tasks/              # Task briefs (markdown) given to the agent team (fixed)
@@ -26,9 +26,9 @@ An eval sandbox for [fuseraft](https://github.com/fuseraft)'s multi-agent orches
 └── artifacts/              # Generated reports (e.g. test-report.json) — generated, cleared between runs
 ```
 
-`config/` and `evals/` (suite + task briefs) are the sandbox's fixed design — hand-authored and not touched by runs. Every agent in `config/*/agents/*.yaml` explicitly declares `Isolation: Shared`, so it sees the full shared session transcript rather than fuseraft-cli's `Isolation: Fresh` default (a synthesized handoff directive plus only whatever `Context:` sources it declares) — these configs were authored and tuned against full-transcript visibility, so the declaration is required to keep results comparable across fuseraft-cli versions.
+`config/` and `evals/` (suite + task briefs) are the sandbox's fixed design — hand-authored and not touched by runs. Every agent in `config/*/orchestration.yaml` explicitly declares `sees: conversation`, so it sees the full shared session transcript rather than fuseraft-cli's `sees: handoff` default (the task or handoff note, the artifacts it `reads`, and its own recent turns) — these configs were authored and tuned against full-transcript visibility, so the declaration is required to keep results comparable across fuseraft-cli versions.
 
-Everything else is per-run agent output, written under the write scopes granted by `FileSystemPermissions` in each `orchestration.yaml`: agents may write to `workspace/` (the actual CLI code, created by the run), `.fuseraft/tests/` (the Tester agent's test scripts and fixtures), and `.fuseraft/artifacts/` (reports like `test-report.json`). `.fuseraft/knowledge/` and `.fuseraft/docs/` accumulate agent notes and reference docs across runs.
+Everything else is per-run agent output, written under the write scopes granted by `security.fileSystemPermissions` in each `orchestration.yaml`: agents may write to `workspace/` (the actual CLI code, created by the run), `.fuseraft/tests/` (the Tester agent's test scripts and fixtures), and `.fuseraft/artifacts/` (reports like `test-report.json`). `.fuseraft/docs/` accumulates reference docs across runs.
 
 `run-evals.sh` (see below) clears `.fuseraft/tests/`, `.fuseraft/artifacts/`, and `workspace/` automatically after every run, via `cleanup.sh`. `.fuseraft/evals/results/` is left alone on purpose — each run's JSONL + summary accumulate there as history; run `./cleanup.sh --all` if you want to discard that history too.
 
@@ -48,18 +48,18 @@ The `smoke` cases are the fast baseline (`fuseraft eval run .fuseraft/evals/suit
 
 ## Model selection
 
-Every agent pins its own `Model:` block (see any `config/*/agents/*.yaml`), so nothing stops you from running a heterogeneous team — a cheap/fast model on mechanical roles and a stronger one on judgment-heavy ones. All 17 agents here are currently pinned directly to `grok-4.3`; each `orchestration.yaml` also has a commented-out `Models:` alias block (`fast` / `reasoning`) near the bottom as a starting point — define real model configs there once and reference them as `Model: { ModelId: fast }` from each agent instead of repeating `ModelId`/`Endpoint`/`ApiKeyEnvVar` in every file.
+Every agent pins its own `model:` block in its team file, so nothing stops you from running a heterogeneous team — a cheap/fast model on mechanical roles and a stronger one on judgment-heavy ones. All 16 agents here are currently pinned directly to `grok-4.3`; each `orchestration.yaml` also has a commented-out `models:` alias block (`fast` / `reasoning`) at the bottom as a starting point — define real model configs there once and write `model: fast` on each agent instead of repeating `modelId`/`endpoint`/`apiKeyEnvVar` for every agent.
 
 What to weigh per role:
 
-- **Mechanical/leaf roles** (`Preflight`, `Archaeologist`'s one-time recon, `Approved`) — a fixed, low-ambiguity job (check the environment, list files, emit a one-line confirmation) with light reasoning. Good candidates for your cheapest/fastest model.
+- **Mechanical/leaf roles** (`Preflight`, `Archaeologist`'s one-time recon) — a fixed, low-ambiguity job (check the environment, list files) with light reasoning. Good candidates for your cheapest/fastest model.
 - **Planning roles** (`Planner`, `PlannerCritic`) — need to hold the whole task in mind and produce or critique a complete, unambiguous brief. Underpowered here shows up as an incomplete `files_to_change`/`execution_checklist` the Developer can't satisfy, or a Critic that rubber-stamps a bad brief. Worth your strongest reasoning model.
 - **Developer** — the highest tool-call volume role (read/patch/write/shell_run in a loop) and the most exposed to instruction drift: in these evals we've directly observed a model skip its own explicit "always re-run verify_command" instruction and hand off on a fabricated "complete" self-report (see Latest results below). Prioritize reliable function-calling and instruction adherence over raw code quality — a merely competent coder that actually runs its own verification beats a strong one that assumes success.
-- **Gate roles** (`Reviewer`, `Verifier`, `Tester`) — these exist to catch the other roles' mistakes, so a model that's too agreeable defeats the point. Look for models that resist premature approval and reliably produce the exact structured output the validators expect (`Reviewer` here must emit a fenced `json` review block before `APPROVED`; a model that drops formatting under pressure burns retries or aborts — see the `MaxRevisits` comment in `brownfield/orchestration.yaml`).
+- **Gate roles** (`Reviewer`, `Verifier`, `Tester`) — these exist to catch the other roles' mistakes, so a model that's too agreeable defeats the point. Look for models that resist premature approval and reliably produce the exact structured output the validators expect (`Reviewer` here must emit a fenced `json` review block before `APPROVED`; a model that drops formatting under pressure burns retries or aborts — see the `failureHandling` comment in `brownfield/orchestration.yaml`).
 
 Two things to budget for regardless of model:
 
-- **Re-tune the model-specific knobs, not just `ModelId`.** `MaxRevisits`/`MaxEscalations`, `MaxInTurnContextTokens`, and validator retry counts were tuned against grok-4.3's specific failure modes (e.g. `brownfield/orchestration.yaml`'s comment on why the back-edge limit absorbs grok-4.3's occasional empty-response turns). Swapping the model without revisiting these compares apples to a differently-tuned harness, not the models.
+- **Re-tune the model-specific knobs, not just `modelId`.** `maxRevisits`, `maxInTurnContextTokens`, and the `failureHandling` thresholds were tuned against grok-4.3's specific failure modes (e.g. `brownfield/orchestration.yaml`'s comment on why its gate thresholds absorb grok-4.3's occasional malformed review turns). Swapping the model without revisiting these compares apples to a differently-tuned harness, not the models.
 - **Run each case more than once before comparing models.** Same model, same config, same task: `weather-cli-greenfield` passed in 5, 8, and 10 turns across different runs today, and failed outright in a fourth. A single pass/fail per case isn't enough signal to say one model outperforms another — average over a handful of runs per case.
 
 ## Latest results

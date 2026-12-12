@@ -31,9 +31,8 @@ cases:
       - smoke
 
   # Brownfield: targeted one-entry change to the existing CLI. Archaeologist
-  # recons once -> Planner -> Developer -> Reviewer as a graph. The terminal
-  # node is a separate "Approved" agent, so the final message is its
-  # completion sentence rather than the Reviewer's own APPROVED line.
+  # recons once -> Planner -> Developer -> Reviewer, with back-edges from the
+  # Reviewer. The Reviewer's APPROVED route ends the run.
   - id: weather-cli-brownfield
     config: .fuseraft/config/brownfield/orchestration.yaml
     task_file: .fuseraft/evals/tasks/weather-cli-add-city.md
