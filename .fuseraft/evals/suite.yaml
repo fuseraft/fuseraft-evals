@@ -1,6 +1,6 @@
 name: Weather CLI Team Evals
 # Suite-level default config; each case below overrides it per template.
-config: .fuseraft/config/greenfield/orchestration.yaml
+config: .fuseraft/config/greenfield/team.yaml
 
 cases:
   # Greenfield: build the CLI from scratch. Preflight -> Planner -> Developer
@@ -20,7 +20,7 @@ cases:
   # Verifier. Reviewer is the terminal node and its own turn carries the
   # APPROVED signal, so the final-message check mirrors the greenfield case.
   - id: weather-cli-swe
-    config: .fuseraft/config/swe/orchestration.yaml
+    config: .fuseraft/config/swe/team.yaml
     task_file: .fuseraft/evals/tasks/weather-cli-json-flag.md
     must_succeed: true
     expect_regex:
@@ -34,7 +34,7 @@ cases:
   # recons once -> Planner -> Developer -> Reviewer, with back-edges from the
   # Reviewer. The Reviewer's APPROVED route ends the run.
   - id: weather-cli-brownfield
-    config: .fuseraft/config/brownfield/orchestration.yaml
+    config: .fuseraft/config/brownfield/team.yaml
     task_file: .fuseraft/evals/tasks/weather-cli-add-city.md
     must_succeed: true
     expect_regex:
@@ -49,7 +49,7 @@ cases:
   # Every output line and exit code is pinned down exactly in the task —
   # correctness is a fixed string/exit-code match, not a judgment call.
   - id: weather-cli-multi-city
-    config: .fuseraft/config/swe/orchestration.yaml
+    config: .fuseraft/config/swe/team.yaml
     task_file: .fuseraft/evals/tasks/weather-cli-multi-city.md
     must_succeed: true
     expect_regex:
@@ -64,7 +64,7 @@ cases:
   # behavior that already exists — as deterministic as a refactor task
   # can be, since "correct" means "no observable change".
   - id: weather-cli-datafile-refactor
-    config: .fuseraft/config/brownfield/orchestration.yaml
+    config: .fuseraft/config/brownfield/team.yaml
     task_file: .fuseraft/evals/tasks/weather-cli-datafile-refactor.md
     must_succeed: true
     expect_regex:
@@ -79,7 +79,7 @@ cases:
   # Every Fahrenheit value is supplied precomputed in the task, so there
   # is no rounding ambiguity for the model to resolve on its own.
   - id: weather-cli-unit-flag
-    config: .fuseraft/config/swe/orchestration.yaml
+    config: .fuseraft/config/swe/team.yaml
     task_file: .fuseraft/evals/tasks/weather-cli-unit-flag.md
     must_succeed: true
     expect_regex:
@@ -94,7 +94,7 @@ cases:
   # cities. More intricate control flow than earlier brownfield cases,
   # but every example's output and exit code is pinned down exactly.
   - id: weather-cli-case-insensitive
-    config: .fuseraft/config/brownfield/orchestration.yaml
+    config: .fuseraft/config/brownfield/team.yaml
     task_file: .fuseraft/evals/tasks/weather-cli-case-insensitive.md
     must_succeed: true
     expect_regex:

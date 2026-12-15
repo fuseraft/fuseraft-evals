@@ -1,6 +1,14 @@
+version: 1
 team: Brownfield Pipeline
 
 description: "Archaeologist → Planner → Developer → Reviewer as a directed graph. One-time recon writes a convention profile and discovery brief; all subsequent agents read these rather than re-exploring the codebase. Reviewer has two back-edge targets: REVISION REQUIRED → Developer, REPLAN REQUIRED → Planner."
+
+# One model for every agent. To try another, change it here, or add an alias
+# (say a cheaper one for Preflight/Archaeologist) and point agents at it.
+models:
+  grok:
+    modelId: grok-4.3
+    endpoint: https://api.x.ai/v1
 
 artifacts:
   brief:
@@ -9,9 +17,7 @@ artifacts:
 agents:
   Archaeologist:
     role: Recons the codebase and writes the discovery brief and convention profile.
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools:
       - FileSystem
       - Search
@@ -73,9 +79,7 @@ agents:
         FileSystem: [read]
   Planner:
     role: Designs the targeted change based on the discovery brief.
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools: [FileSystem, Search, SessionContext, Changes, SubAgent, Brief, Self]
     sees: conversation
     instructions: |
@@ -145,9 +149,7 @@ agents:
         FileSystem: [read]
   Developer:
     role: Implements the change staying strictly within the scoped file list.
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools: [FileSystem, Shell, Git, Changes, Investigation, SessionContext]
     sees: conversation
     instructions: |
@@ -191,9 +193,7 @@ agents:
       maxInTurnToolPairs: 12
   Reviewer:
     role: "Verifies the change via code inspection and runtime execution; routes to Developer, Planner, or final approval."
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools: [FileSystem, Shell, Changes, SessionContext]
     sees: conversation
     instructions: |
@@ -295,29 +295,3 @@ advanced:
     # meaningfully weakening the stuck-loop guard.
     missingEvidence:   { threshold: 6 }
     invalidTransition: { threshold: 6 }
-
-# ---------------------------------------------------------------------------
-# OPTIONAL EXTRAS — uncomment and fill in as needed
-# ---------------------------------------------------------------------------
-#
-# limits:
-#   maxTokens: 500000
-#
-# mcpServers:
-#   - name: my-mcp-server
-#     command: npx
-#     args: [-y, "@modelcontextprotocol/server-filesystem", "."]
-#
-# advanced:
-#   checkpoint:
-#     mode: json
-#     path: .fuseraft/checkpoints
-#
-# Model aliases: define them once, then write `model: fast` on each agent
-# instead of repeating modelId/endpoint/apiKeyEnvVar.
-# models:
-#   fast:
-#     modelId: grok-4.3
-#   reasoning:
-#     modelId: grok-4.3
-#     reasoningEffort: low

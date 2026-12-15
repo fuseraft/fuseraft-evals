@@ -1,6 +1,14 @@
+version: 1
 team: Software Engineering Team
 
 description: "Planner → PlannerCritic → Developer → Tester → Reviewer with state machine routing, evidence contracts, hypothesis tracking, adaptive ContextBudget, and self-verification."
+
+# One model for every agent. To try another, change it here, or add an alias
+# (say a cheaper one for Preflight/Archaeologist) and point agents at it.
+models:
+  grok:
+    modelId: grok-4.3
+    endpoint: https://api.x.ai/v1
 
 artifacts:
   briefReview:
@@ -13,9 +21,7 @@ artifacts:
 agents:
   Preflight:
     role: Validates the execution environment before planning begins.
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools: [FileSystem, Shell, Git, Preflight]
     sees: conversation
     instructions: |
@@ -109,9 +115,7 @@ agents:
         Git: [read]
   Planner:
     role: Analyses the task and writes a structured brief.
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools:
       - FileSystem
       - Search
@@ -291,9 +295,7 @@ agents:
         FileSystem: [read]
   PlannerCritic:
     role: Adversarially reviews the brief for completeness before the Developer starts.
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools: [FileSystem, SubAgent, BriefReview]
     writes: [briefReview]
     sees: conversation
@@ -388,9 +390,7 @@ agents:
         FileSystem: [read]
   Developer:
     role: Implements the changes described in the brief.
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools: [FileSystem, Shell, Git, Changes, SessionContext]
     reads: [testResults]
     sees: conversation
@@ -480,9 +480,7 @@ agents:
       maxInTurnToolPairs: 12
   Tester:
     role: "Writes and runs tests, produces a structured report."
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools: [FileSystem, Shell, Changes, SessionContext]
     sees: conversation
     instructions: |
@@ -515,9 +513,7 @@ agents:
       maxInTurnToolPairs: 12
   Reviewer:
     role: Reviews implementation and test results; gives final approval.
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools: [FileSystem, Shell, Changes, SessionContext]
     reads: [testResults]
     sees: conversation
@@ -544,9 +540,7 @@ agents:
         FileSystem: [read]
   Verifier:
     role: Audits execution state and change log for evidence inconsistencies.
-    model:
-      modelId: grok-4.3
-      endpoint: https://api.x.ai/v1
+    model: grok
     tools: [FileSystem, Changes, Shell, Git]
     sees: conversation
     instructions: |
@@ -703,29 +697,3 @@ advanced:
     # Hard backstop: escalate after this many consecutive gate failures on any edge,
     # regardless of per-type action, so Reinstruct can't loop on a gate that can't pass.
     maxConsecutiveContractFailures: 6
-
-# ---------------------------------------------------------------------------
-# OPTIONAL EXTRAS — uncomment and fill in as needed
-# ---------------------------------------------------------------------------
-#
-# limits:
-#   maxTokens: 500000
-#
-# mcpServers:
-#   - name: my-mcp-server
-#     command: npx
-#     args: [-y, "@modelcontextprotocol/server-filesystem", "."]
-#
-# advanced:
-#   checkpoint:
-#     mode: json
-#     path: .fuseraft/checkpoints
-#
-# Model aliases: define them once, then write `model: fast` on each agent
-# instead of repeating modelId/endpoint/apiKeyEnvVar.
-# models:
-#   fast:
-#     modelId: grok-4.3
-#   reasoning:
-#     modelId: grok-4.3
-#     reasoningEffort: low
